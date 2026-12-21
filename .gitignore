@@ -1,0 +1,17 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments (.venv = WSL/Linux, .venv-win = Windows)
+.venv
+.venv-win
+
+# Local settings and secrets
+.env
+
+# Pipeline results (generated; hold client drawing data)
+output/

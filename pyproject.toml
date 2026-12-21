@@ -1,0 +1,23 @@
+[project]
+name = "interior-design"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "ezdxf>=1.4.5",
+    "fastapi>=0.165.0",
+    "python-dotenv>=1.0",
+    "pytest>=9.2.0",
+    "pydantic>=2.14.4",
+]
+
+[project.scripts]
+interior-design = "interior_design:main"
+
+[tool.uv.build-backend]
+module-root = "backend"   # the package is backend/interior_design/
+
+[build-system]
+requires = ["uv_build>=0.12.3,<0.13.0"]
+build-backend = "uv_build"
