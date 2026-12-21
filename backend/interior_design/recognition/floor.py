@@ -40,7 +40,7 @@ from .glass import GlassPartition, find_glass
 from .openings import MAX_LEAF_M, MAX_SWING_DEG, MIN_LEAF_M, MIN_SWING_DEG, Arc, Opening, find_openings
 from .rooms import Room, find_rooms
 from .stairs import Stair, find_stairs
-from .walls import Segment, Wall, find_walls
+from .walls import Segment, Wall, drawn_pieces, find_walls, number_walls
 
 NAME_CONFIDENCE = 0.9  # layer picked because its name says "wall"
 GEOMETRY_CONFIDENCE = 0.6  # layer picked because its lines pair up like walls
@@ -253,6 +253,26 @@ def recognise_floor(
             "partner; some walls may be missing."
         )
 
+    column_layers, _, column_confidence = pick_columns(
+        sorted(set(outlines_by_layer) | set(circles_by_layer))
+    )
+    columns, skipped = find_columns(
+        [(o, name) for name in column_layers for o in outlines_by_layer.get(name, [])],
+        [(c, r, name) for name in column_layers for c, r in circles_by_layer.get(name, [])],
+        column_confidence,
+    )
+    if skipped:
+        warnings.append(
+            f"{region.id}: {skipped} closed shape(s) on the column layer are too small or too big "
+            "to be a column and were left out."
+        )
+
+    # short pieces pairing missed: piers, jamb returns, the squares where walls meet
+    extra = drawn_pieces(wall_segments, walls, [c.outline for c in columns if c.outline], confidence)
+    if extra:
+        walls += extra
+        number_walls(walls)
+
     open_layers, open_source, open_confidence = pick_openings(by_layer, arcs_by_layer)
     openings = find_openings(
         walls,
@@ -267,20 +287,6 @@ def recognise_floor(
     ) if walls else []
     if walls and not open_layers:
         warnings.append(f"{region.id}: no door/window layer found; only gaps in walls are reported.")
-
-    column_layers, _, column_confidence = pick_columns(
-        sorted(set(outlines_by_layer) | set(circles_by_layer))
-    )
-    columns, skipped = find_columns(
-        [(o, name) for name in column_layers for o in outlines_by_layer.get(name, [])],
-        [(c, r, name) for name in column_layers for c, r in circles_by_layer.get(name, [])],
-        column_confidence,
-    )
-    if skipped:
-        warnings.append(
-            f"{region.id}: {skipped} closed shape(s) on the column layer are too small or too big "
-            "to be a column and were left out."
-        )
 
     glass_layers, _, glass_confidence = pick_glass(sorted(by_layer))
     glass = find_glass([(s, name) for name in glass_layers for s in by_layer[name]], glass_confidence)

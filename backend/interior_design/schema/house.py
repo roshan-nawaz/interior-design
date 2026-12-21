@@ -19,6 +19,9 @@ Sections:
 - drawn_furniture: the loose furniture the architect drew. Reference only:
   it is not architecture, is not hashed, and variants replace it.
 
+Version 0.2.0 added where a stair's UP and DN labels are (the scene builder
+needs them to know which way each flight rises).
+
 Version 0.1.0 is the draft straight out of recognition, before geometry
 clean-up: wall corners are not joined, an opening is a span on a wall line
 (start, end) rather than a wall plus an offset, and a room has a box and an
@@ -32,7 +35,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = "0.1.0"
+SCHEMA_VERSION = "0.2.0"
 
 # Defaults used when the drawing does not say (a plan has no heights).
 DEFAULT_WALL_HEIGHT_M = 3.0
@@ -122,6 +125,8 @@ class Stair(_Model):
     flights: list[Flight]
     box: Box
     label: str | None  # "up" | "down" | "up and down", from the drawing's text
+    up_at: Point | None = None  # where "UP" is written: the foot of the flight going up from this floor
+    down_at: Point | None = None  # where "DN" is written: the head of the flight coming up from below
 
 
 class Room(_Model):

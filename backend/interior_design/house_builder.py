@@ -87,7 +87,7 @@ def _floor(f: FloorItems, house: h.House) -> h.Floor:
                          risers=x.risers, length_m=x.length_m, outline=x.outline)
                 for x in s.flights
             ],
-            box=s.box, label=s.label,
+            box=s.box, label=s.label, up_at=s.up_at, down_at=s.down_at,
         ))
     for r in f.rooms:
         floor.rooms.append(h.Room(

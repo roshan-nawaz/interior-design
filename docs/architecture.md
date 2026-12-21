@@ -21,7 +21,7 @@ client (web app | CLI | integration)
   -> queue -> convert (ODA, headless) -> read + floors (ezdxf) -> recognise (rules) -> interpret (agent)
   -> GATE 1: POST /confirm  (corrections JSON from any client) -> geometry clean-up -> locked, hashed architecture
   -> design 5 variants (designer agent + library search + placement) -> validator (loop back on failure)
-  -> GPU workers: scene build -> Blender -b (stills, 360°) + Unity -batchmode (WebGL) -> render reviewer
+  -> scene build (Python: scene.json + house.glb) -> GPU workers: Blender -b (stills, 360°) + Unity -batchmode (WebGL) -> render reviewer
   -> GATE 2: POST /approve -> publish static bundle + share link
   -> viewer reads manifest.json; change requests: POST /chat -> change editor -> validator -> rebuild one variant
 every state change -> event (webhook / SSE)
@@ -59,7 +59,8 @@ def step_name(ctx: RunContext, inp: StepInput) -> StepOutput: ...
   house.json               current version; history in Postgres
   review/plan_<level>.svg  confirm bundle: plan over the drawing
   review/items.json        recognised items with confidences
-  scene/scene.json         engine input
+  scene/scene.json         engine input: variants, furniture, lights, cameras
+  scene/house.glb          engine input: the building's geometry, built once
   variants/<id>/stills/, pano/, webgl/
   publish/manifest.json    what the viewer reads
   run.json                 steps, timings, warnings, retries, cost, versions
@@ -82,8 +83,10 @@ API rules: versioned (`/v1`), OpenAPI generated from the same Pydantic models, u
 | Tool | Command shape | Notes |
 |---|---|---|
 | ODA File Converter | `xvfb-run -a ODAFileConverter ...` via ezdxf `odafc` | Server install; path from `ODA_CONVERTER_PATH` or PATH |
-| Blender (Cycles) | `blender -b -P engine/blender/render.py -- --scene scene.json --out <dir>` | GPU via CUDA/OptiX, no display needed. Version pinned in the worker image |
-| Unity 6 (URP) | `Unity -batchmode -quit -projectPath engine/unity -executeMethod ProjectBuilder.BuildFromCommandLine -input scene.json -output <webgl dir> -logFile -` | Lightmap baking needs the GPU, so do not pass `-nographics` on bake jobs. Headless build licence to check |
+| Blender (Cycles) | `blender -b engine/blender/materials.blend -P engine/blender/render.py -- --scene scene.json --variant <id> --out <dir>` | GPU via CUDA/OptiX, no display needed. Version pinned in the worker image |
+| Unity 6 (URP) | `Unity -batchmode -quit -projectPath <fresh copy of engine/unity> -executeMethod Interiors.Engine.HeadlessBuild.Run -scene scene.json -out <webgl dir> -logFile -` | Lightmap baking needs the GPU, so do not pass `-nographics` on bake jobs. Headless build licence to check |
+
+Engines only import `house.glb` and draw; all geometry is made in Python. Full engine spec: `engine/SPEC.md`.
 
 Each engine job writes a log and exits non-zero on failure, so the worker retry loop (design doc section 8) can act on it.
 
@@ -101,7 +104,7 @@ Each engine job writes a log and exits non-zero on failure, so the worker retry 
 | 8 | Library search | Python | Core |
 | 9 | Place furniture, add details | Python (agent picks a layout only for level 3) | Core |
 | 10 | Validate | Python | Core |
-| 11 | Scene build to `scene.json` | Python | Worker |
+| 11 | Scene build to `scene.json` + `house.glb` | Python | Worker |
 | 12 | Stills, 360°, WebGL | Blender `-b`, Unity `-batchmode` | GPU worker |
 | 13 | Review renders | Agent: render reviewer | Worker |
 | 14 | Approve, publish static bundle and share link | Architect via `POST /approve`; Python publishes | Gate + core |

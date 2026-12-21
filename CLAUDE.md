@@ -36,7 +36,7 @@ Planned CLI subcommands (build them as the steps arrive, keep them in step with 
 - **Step contract.** Each step is `step(ctx: RunContext, inp: StepInput) -> StepOutput` with Pydantic models from `shared/`. Steps use `ctx` for storage, logging, budgets and versions, never raw paths or buckets. Steps are idempotent and never call the next step; `run_pipeline` decides order.
 - **Gates are requests.** A step that needs a person returns `awaiting_confirm` or `awaiting_approval` and stops. Confirm, approve and chat changes arrive as JSON through the API or CLI. Never block on input or open a window.
 - **Parity.** Anything the web app can do must exist as an API route and a CLI command. No business logic in `frontend/`.
-- **Engines run without a display.** ODA via `xvfb-run`, Blender with `-b -P`, Unity with `-batchmode -quit -executeMethod ProjectBuilder.BuildFromCommandLine`. Files in, files out, log to stdout, non-zero exit on failure. Don't add `-nographics` to Unity jobs that bake lighting.
+- **Engines run without a display.** ODA via `xvfb-run`, Blender with `-b -P`, Unity with `-batchmode -quit -executeMethod Interiors.Engine.HeadlessBuild.Run`. Files in, files out, log to stdout, non-zero exit on failure. Don't add `-nographics` to Unity jobs that bake lighting.
 - **Same run layout everywhere.** `output/<project>/` locally, a bucket prefix in production (layout in `docs/architecture.md`). `output/` holds client data and is gitignored.
 - **Every state change is an event** (webhook, server-sent event). Clients don't poll.
 
@@ -54,11 +54,11 @@ Each returns structured output against a schema in `shared/`, runs on its model 
 
 | Folder | What's in it |
 |---|---|
-| `backend/interior_design/` | Headless core: `pipeline.py`, `ingest/` (converter, reading, floors), recognition, geometry, validator, agents |
+| `backend/interior_design/` | Headless core: `pipeline.py`, `ingest/` (converter, reading, floors), recognition, geometry, scene builder (`scene/`: house.json to `scene.json` + `house.glb`), validator, agents |
 | `backend/` | Drivers around the core: `cli.py`, `api/`, `worker.py`; accounts, projects, events. Tests in `backend/tests/` |
 | `frontend/` | API clients: upload, confirm screen, chat, viewer |
 | `workers/` | GPU job runners (Blender, Unity) and their images. Tests in `workers/tests/` |
-| `engine/` | Unity project and Blender scripts: `scene.json` in, scene and renders out |
+| `engine/` | Unity template project and Blender script: `scene.json` + `house.glb` in, WebGL build and renders out. They never build geometry. Spec: `engine/SPEC.md` |
 | `shared/` | house.json schema and step models used by backend and workers |
 | `infra/`, `e2e/`, `samples/`, `assets/`, `docs/` | Deploy; full-pipeline tests; real drawings with `expected.json`; asset manifest (files in object storage, never git); docs and `docs/decisions/` |
 

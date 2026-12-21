@@ -1,0 +1,441 @@
+{
+  "$defs": {
+    "Camera": {
+      "additionalProperties": false,
+      "properties": {
+        "room": {
+          "title": "Room",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "still",
+            "pano"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "pos": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Pos",
+          "type": "array"
+        },
+        "look_at": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Look At",
+          "type": "array"
+        }
+      },
+      "required": [
+        "room",
+        "kind",
+        "pos"
+      ],
+      "title": "Camera",
+      "type": "object"
+    },
+    "Checks": {
+      "additionalProperties": false,
+      "description": "What was checked before handing over (engine/SPEC.md, step A).",
+      "properties": {
+        "walls": {
+          "title": "Walls",
+          "type": "integer"
+        },
+        "openings": {
+          "title": "Openings",
+          "type": "integer"
+        },
+        "max_error_m": {
+          "title": "Max Error M",
+          "type": "number"
+        },
+        "hash": {
+          "enum": [
+            "matched",
+            "draft"
+          ],
+          "title": "Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "walls",
+        "openings",
+        "max_error_m",
+        "hash"
+      ],
+      "title": "Checks",
+      "type": "object"
+    },
+    "Furniture": {
+      "additionalProperties": false,
+      "properties": {
+        "asset": {
+          "title": "Asset",
+          "type": "string"
+        },
+        "room": {
+          "title": "Room",
+          "type": "string"
+        },
+        "pos": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Pos",
+          "type": "array"
+        },
+        "yaw": {
+          "title": "Yaw",
+          "type": "number"
+        }
+      },
+      "required": [
+        "asset",
+        "room",
+        "pos",
+        "yaw"
+      ],
+      "title": "Furniture",
+      "type": "object"
+    },
+    "Light": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "ceiling",
+          "title": "Type",
+          "type": "string"
+        },
+        "room": {
+          "title": "Room",
+          "type": "string"
+        },
+        "pos": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Pos",
+          "type": "array"
+        },
+        "kelvin": {
+          "title": "Kelvin",
+          "type": "number"
+        },
+        "lumens": {
+          "title": "Lumens",
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "room",
+        "pos",
+        "kelvin",
+        "lumens"
+      ],
+      "title": "Light",
+      "type": "object"
+    },
+    "SceneFloor": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "level": {
+          "title": "Level",
+          "type": "integer"
+        },
+        "label": {
+          "default": "",
+          "title": "Label",
+          "type": "string"
+        },
+        "elevation": {
+          "title": "Elevation",
+          "type": "number"
+        },
+        "height": {
+          "title": "Height",
+          "type": "number"
+        },
+        "shift": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Shift",
+          "type": "array"
+        },
+        "aligned_by": {
+          "title": "Aligned By",
+          "type": "string"
+        },
+        "spawn": {
+          "$ref": "#/$defs/Spawn"
+        }
+      },
+      "required": [
+        "id",
+        "level",
+        "elevation",
+        "height",
+        "shift",
+        "aligned_by",
+        "spawn"
+      ],
+      "title": "SceneFloor",
+      "type": "object"
+    },
+    "SceneRoom": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "floor": {
+          "title": "Floor",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "label_pos": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Label Pos",
+          "type": "array"
+        },
+        "area_m2": {
+          "title": "Area M2",
+          "type": "number"
+        },
+        "box": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Box",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "floor",
+        "name",
+        "label_pos",
+        "area_m2",
+        "box"
+      ],
+      "title": "SceneRoom",
+      "type": "object"
+    },
+    "Spawn": {
+      "additionalProperties": false,
+      "properties": {
+        "floor": {
+          "title": "Floor",
+          "type": "integer"
+        },
+        "pos": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Pos",
+          "type": "array"
+        },
+        "yaw": {
+          "title": "Yaw",
+          "type": "number"
+        }
+      },
+      "required": [
+        "floor",
+        "pos",
+        "yaw"
+      ],
+      "title": "Spawn",
+      "type": "object"
+    },
+    "Variant": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "draft",
+            "main",
+            "close",
+            "contrast"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "style": {
+          "default": "",
+          "title": "Style",
+          "type": "string"
+        },
+        "materials": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Materials",
+          "type": "object"
+        },
+        "furniture": {
+          "items": {
+            "$ref": "#/$defs/Furniture"
+          },
+          "title": "Furniture",
+          "type": "array"
+        },
+        "lights": {
+          "items": {
+            "$ref": "#/$defs/Light"
+          },
+          "title": "Lights",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "role",
+        "materials"
+      ],
+      "title": "Variant",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "default": "1.0.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "project": {
+      "title": "Project",
+      "type": "string"
+    },
+    "source_file": {
+      "title": "Source File",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "confirmed"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "architecture_hash": {
+      "default": "",
+      "title": "Architecture Hash",
+      "type": "string"
+    },
+    "house_schema_version": {
+      "title": "House Schema Version",
+      "type": "string"
+    },
+    "house_sha256": {
+      "title": "House Sha256",
+      "type": "string"
+    },
+    "geometry": {
+      "default": "house.glb",
+      "title": "Geometry",
+      "type": "string"
+    },
+    "geometry_sha256": {
+      "title": "Geometry Sha256",
+      "type": "string"
+    },
+    "units": {
+      "const": "m",
+      "default": "m",
+      "title": "Units",
+      "type": "string"
+    },
+    "up_axis": {
+      "const": "z",
+      "default": "z",
+      "title": "Up Axis",
+      "type": "string"
+    },
+    "floors": {
+      "items": {
+        "$ref": "#/$defs/SceneFloor"
+      },
+      "title": "Floors",
+      "type": "array"
+    },
+    "rooms": {
+      "items": {
+        "$ref": "#/$defs/SceneRoom"
+      },
+      "title": "Rooms",
+      "type": "array"
+    },
+    "variants": {
+      "items": {
+        "$ref": "#/$defs/Variant"
+      },
+      "title": "Variants",
+      "type": "array"
+    },
+    "cameras": {
+      "items": {
+        "$ref": "#/$defs/Camera"
+      },
+      "title": "Cameras",
+      "type": "array"
+    },
+    "spawn": {
+      "$ref": "#/$defs/Spawn"
+    },
+    "checks": {
+      "$ref": "#/$defs/Checks"
+    },
+    "assumptions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Assumptions",
+      "type": "array"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "project",
+    "source_file",
+    "status",
+    "house_schema_version",
+    "house_sha256",
+    "geometry_sha256",
+    "floors",
+    "variants",
+    "spawn",
+    "checks"
+  ],
+  "title": "Scene",
+  "type": "object"
+}

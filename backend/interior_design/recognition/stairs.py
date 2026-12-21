@@ -65,6 +65,8 @@ class Stair:
     flights: list[Flight]
     box: tuple[float, float, float, float]  # xmin, ymin, xmax, ymax
     label: str | None  # "up" | "down" | "up and down", from text next to it
+    up_at: Point | None  # where the UP text is: the foot of the flight going up from this floor
+    down_at: Point | None  # where the DN text is: the head of the flight coming up from below
     layer: str
     confidence: float
     note: str | None = None
@@ -98,16 +100,21 @@ def find_stairs(
     for group in groups:
         boxes = [_box(f) for f, _ in group]
         box = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
-        seen = sorted({
-            kind for text, at in labels
-            if (kind := _direction_word(text)) and _box_gap(box, (*at, *at)) <= LABEL_REACH_M
-        })
+        at_of: dict[str, Point] = {}  # the nearest label of each kind
+        for text, at in labels:
+            kind = _direction_word(text)
+            gap = _box_gap(box, (*at, *at))
+            if kind and gap <= LABEL_REACH_M and (kind not in at_of or gap < _box_gap(box, (*at_of[kind], *at_of[kind]))):
+                at_of[kind] = (round(at[0], 4), round(at[1], 4))
+        seen = sorted(at_of)
         layers = [layer for _, layer in group]
         stairs.append(Stair(
             id="",
             flights=[f for f, _ in group],
             box=tuple(round(v, 4) for v in box),
             label=" and ".join(seen) or None,
+            up_at=at_of.get("up"),
+            down_at=at_of.get("down"),
             layer=max(set(layers), key=layers.count),
             # an UP / DN label next to the pattern makes it much more likely a stair
             confidence=round(min(confidence + 0.2, 0.95) if seen else confidence, 2),

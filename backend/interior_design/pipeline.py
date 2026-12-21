@@ -25,6 +25,7 @@ from interior_design.ingest.converter import dwg_to_dxf
 from interior_design.ingest.reading import DrawingSummary, read_dxf
 from interior_design.recognition import review
 from interior_design.recognition.floor import FloorItems, recognise_floors
+from interior_design.scene import GEOMETRY_FILE, SceneBuild, build_scene
 from interior_design.schema import House
 
 log = logging.getLogger("pipeline")
@@ -40,6 +41,7 @@ class PipelineRun:
     summary: DrawingSummary | None = None  # step 2 (includes the floor split)
     floors: list[FloorItems] = field(default_factory=list)  # step 3: walls and openings per floor
     house: House | None = None  # step 3: the draft house.json, built from `floors`
+    scene: SceneBuild | None = None  # step 4: scene.json + house.glb, built from `house`
     warnings: list[str] = field(default_factory=list)
     timings: dict[str, float] = field(default_factory=dict)  # step name -> seconds
     saved: list[Path] = field(default_factory=list)  # files written by `save`
@@ -78,13 +80,28 @@ def recognise(run: PipelineRun) -> None:
     run.house = draft_house(run.dxf_path, run.summary, run.floors)
 
 
+def scene(run: PipelineRun) -> None:
+    """Build house.glb (every shape of the building) and scene.json (variants,
+    lights, rooms, arrival spot) from the house, for Unity and Blender.
+    Spec: engine/SPEC.md, step A.
+
+    A draft house is built too, with one plain grey variant, so it can be
+    walked and checked before the architect confirms it.
+    """
+    if run.house is None:
+        return
+    run.scene = build_scene(run.house, project=run.source.stem)
+    run.warnings += run.scene.scene.warnings
+
+
 def save(run: PipelineRun) -> None:
     """Last step: write everything the run found to run.out_dir.
 
     summary.json holds units, every layer with its entity count, blocks,
     texts, each region (floor plans and the rest) with its own layer counts,
     warnings and step timings. house.json is the draft house (not yet
-    confirmed by the architect). review/items.json holds the recognised walls,
+    confirmed by the architect). scene/house.glb holds the building's shapes and
+    scene/scene.json what the engines need besides. review/items.json holds the recognised walls,
     doors and windows, and review/plan_<level>.svg shows them over each
     floor's drawing.
     Skipped when out_dir is None.
@@ -111,6 +128,16 @@ def save(run: PipelineRun) -> None:
         path.write_text(run.house.model_dump_json(indent=2), encoding="utf-8")
         run.saved.append(path)
 
+    if run.scene is not None:
+        scene_dir = run.out_dir / "scene"
+        scene_dir.mkdir(exist_ok=True)
+        path = scene_dir / GEOMETRY_FILE
+        path.write_bytes(run.scene.glb)
+        run.saved.append(path)
+        path = scene_dir / "scene.json"
+        path.write_text(run.scene.scene.model_dump_json(indent=2), encoding="utf-8")
+        run.saved.append(path)
+
     if not run.floors:
         return
     review_dir = run.out_dir / "review"
@@ -131,6 +158,7 @@ STEPS = [
     convert,
     read,
     recognise,  # walls, doors, windows, columns, glass, stairs, rooms, furniture, fixtures per floor
+    scene,  # 3D shapes from the house
     save,  # keep last
 ]
 
@@ -247,6 +275,16 @@ def _report(run: PipelineRun) -> None:
         print(f"House:  {run.house.meta.status}, schema {run.house.meta.schema_version}, "
               f"{len(run.house.architecture.floors)} floors, {items} architecture items, "
               f"{len(run.house.drawn_furniture)} drawn furniture")
+    if run.scene is not None:
+        sc = run.scene.scene
+        print(f"Scene:  {sc.status}, {len(run.scene.glb) / 1e6:.2f} MB house.glb, variants: {', '.join(v.id for v in sc.variants)}")
+        for fl in sc.floors:
+            mine = [p for p in run.scene.pieces if p.level == fl.level]
+            triangles = sum(len(p.faces.triangles) for p in mine)
+            print(f"  {fl.id}  level {fl.level}  at {fl.elevation} m   {len(mine)} pieces, {triangles} triangles"
+                  f"   lined up by: {fl.aligned_by}")
+        print(f"  checks: {sc.checks.walls} walls and {sc.checks.openings} openings match house.json "
+              f"(largest difference {sc.checks.max_error_m * 1000:.2f} mm), hash: {sc.checks.hash}")
     if run.warnings:
         print("Warnings:")
         for w in run.warnings:

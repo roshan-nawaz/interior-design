@@ -1,0 +1,23 @@
+# Unity's own caches and per-user files: rebuilt when the project is opened
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+*.csproj
+*.sln
+*.slnx
+*.user
+.vs/
+.idea/
+
+# Player builds (WebGL and others)
+/[Bb]uild/
+/[Bb]uilds/
+
+# What a build generates (the imported house.glb, the assembled scene): it holds
+# client drawing data (like output/), so it never goes in git
+/Assets/Generated/
+/Assets/Generated.meta

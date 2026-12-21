@@ -1,0 +1,52 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "label": {
+      "enum": [
+        "sofa",
+        "sectional_sofa",
+        "armchair",
+        "chair",
+        "bench",
+        "stool",
+        "ottoman",
+        "coffee_table",
+        "side_table",
+        "dining_table",
+        "dining_set",
+        "console_table",
+        "desk",
+        "dressing_table",
+        "bed",
+        "bunk_bed",
+        "bedside_table",
+        "wardrobe",
+        "cabinet",
+        "shelf",
+        "bookcase",
+        "tv",
+        "tv_unit",
+        "rug",
+        "plant",
+        "shoe_rack",
+        "kitchen_island",
+        "counter",
+        "unknown"
+      ],
+      "title": "Label",
+      "type": "string"
+    },
+    "confidence": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Confidence",
+      "type": "number"
+    }
+  },
+  "required": [
+    "label",
+    "confidence"
+  ],
+  "title": "FurnitureLabel",
+  "type": "object"
+}

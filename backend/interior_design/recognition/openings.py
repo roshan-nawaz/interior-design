@@ -5,9 +5,12 @@ lines and arcs of the door/window layers, all in metres. Picking those
 layers is done by the caller (see floor.py).
 
 How it works:
-1. Gaps. Two wall pieces on the same centre line with a gap of
-   MIN_OPENING_M to MAX_OPENING_M between them: the gap may be an opening.
-   A gap that another wall runs through is not an opening and is dropped.
+1. Gaps. Two wall pieces in one direction with a gap of MIN_OPENING_M to
+   MAX_OPENING_M between them, on the same centre line or flush on one face
+   (their thickness bands overlap): the gap may be an opening. A gap that
+   another wall runs through or reaches into is not an opening and is dropped.
+   A gap between pieces on different centre lines counts only if a door or
+   window is drawn in it; it is never reported as a plain opening.
 2. Doors. A door is drawn as a swing: an arc of about a quarter turn whose
    centre is the hinge and whose radius is the leaf width. Two swings that
    meet tip to tip are a double door. A swing that closes across a gap makes
@@ -45,7 +48,9 @@ Point = tuple[float, float]
 
 MIN_OPENING_M = 0.4  # smaller gaps are wall junctions or columns
 MAX_OPENING_M = 4.0
+SHARED_BAND = 0.5  # two pieces bound one gap if their thickness bands share this much of the thinner
 SAME_LINE_M = 0.03  # wall centre lines this close are the same line
+TOUCH_M = 0.01  # a piece this close to a gap's band, reaching into it, closes the gap
 SAME_ANGLE_RAD = math.radians(1.0)
 
 MIN_SWING_DEG, MAX_SWING_DEG = 60.0, 120.0
@@ -109,6 +114,7 @@ class _Gap:
     t1: float
     thickness: float
     wall_ids: list[str]
+    flush: bool = False  # bounded by pieces on different centre lines (flush on one face only)
 
     def point(self, t: float) -> Point:
         return (self.ux * t - self.uy * self.offset, self.uy * t + self.ux * self.offset)
@@ -247,6 +253,8 @@ def find_openings(
             continue
         width = gap.t1 - gap.t0
         layer = _window_layer(gap, segments)
+        if gap.flush and not layer:
+            continue  # pieces on different lines with nothing drawn between: too weak to call an opening
         openings.append(Opening(
             id="",
             kind="window" if layer else "opening",
@@ -277,41 +285,57 @@ def find_openings(
 
 
 def _gaps(walls: list[Wall]) -> list[_Gap]:
-    """Gaps between neighbouring wall pieces that share a centre line."""
-    lines: list[dict] = []  # each: ux, uy, angle, offset, members [(t0, t1, wall)]
+    """Gaps between neighbouring wall pieces in one direction whose thickness bands
+    overlap across by at least half the thinner one: pieces on the same centre line,
+    or a thinner piece flush with one face of a thicker one (a wall that steps down
+    in thickness at a window). The gap lies on the band the two share."""
+    groups: list[dict] = []  # each: ux, uy, angle, members [(t0, t1, c0, c1, wall)]
     for w in walls:
         angle = math.atan2(w.end[1] - w.start[1], w.end[0] - w.start[0]) % math.pi
-        for line in lines:
-            diff = abs(angle - line["angle"])
-            if min(diff, math.pi - diff) > SAME_ANGLE_RAD:
-                continue
-            ux, uy = line["ux"], line["uy"]
-            mid = ((w.start[0] + w.end[0]) / 2, (w.start[1] + w.end[1]) / 2)
-            if abs(-mid[0] * uy + mid[1] * ux - line["offset"]) <= SAME_LINE_M:
+        for group in groups:
+            diff = abs(angle - group["angle"])
+            if min(diff, math.pi - diff) <= SAME_ANGLE_RAD:
                 break
         else:
-            ux, uy = math.cos(angle), math.sin(angle)
-            mid = ((w.start[0] + w.end[0]) / 2, (w.start[1] + w.end[1]) / 2)
-            line = {"ux": ux, "uy": uy, "angle": angle, "offset": -mid[0] * uy + mid[1] * ux, "members": []}
-            lines.append(line)
-        ta = w.start[0] * line["ux"] + w.start[1] * line["uy"]
-        tb = w.end[0] * line["ux"] + w.end[1] * line["uy"]
-        line["members"].append((min(ta, tb), max(ta, tb), w))
+            group = {"ux": math.cos(angle), "uy": math.sin(angle), "angle": angle, "members": []}
+            groups.append(group)
+        ux, uy = group["ux"], group["uy"]
+        mid = ((w.start[0] + w.end[0]) / 2, (w.start[1] + w.end[1]) / 2)
+        offset = -mid[0] * uy + mid[1] * ux
+        ta = w.start[0] * ux + w.start[1] * uy
+        tb = w.end[0] * ux + w.end[1] * uy
+        half = w.thickness_m / 2
+        group["members"].append((min(ta, tb), max(ta, tb), offset - half, offset + half, w))
 
     gaps = []
-    for line in lines:
-        members = sorted(line["members"], key=lambda m: m[0])
-        prev_end, prev_wall = members[0][1], members[0][2]
-        for t0, t1, wall in members[1:]:
-            if MIN_OPENING_M <= t0 - prev_end <= MAX_OPENING_M:
-                gap = _Gap(
-                    line["ux"], line["uy"], line["offset"], prev_end, t0,
-                    min(prev_wall.thickness_m, wall.thickness_m), [prev_wall.id, wall.id],
-                )
-                if not _blocked(gap, walls):
-                    gaps.append(gap)
-            if t1 > prev_end:
-                prev_end, prev_wall = t1, wall
+    for group in groups:
+        members = group["members"]
+        for t0, t1, c0, c1, wall in members:
+            # the nearest piece ahead that shares enough of this one's band
+            ahead = None
+            for s0, s1, d0, d1, other in members:
+                shared = min(c1, d1) - max(c0, d0)
+                if other is wall or s0 < t1 - 1e-6 or shared < SHARED_BAND * min(c1 - c0, d1 - d0) - 1e-6:
+                    continue
+                if ahead is None or s0 < ahead[0]:
+                    ahead = (s0, max(c0, d0), min(c1, d1), other)
+            if ahead is None or not MIN_OPENING_M <= ahead[0] - t1 <= MAX_OPENING_M:
+                continue
+            s0, b0, b1, other = ahead
+            # another piece in this direction that reaches into the span, on or against
+            # the shared band, closes it (it is a wall, or the gap belongs to that piece)
+            if any(
+                m[4] is not wall and m[4] is not other
+                and min(m[1], s0) - max(m[0], t1) > 0.01
+                and min(m[3], b1) - max(m[2], b0) > -TOUCH_M
+                for m in members
+            ):
+                continue
+            off_other = next((m[2] + m[3]) / 2 for m in members if m[4] is other)
+            gap = _Gap(group["ux"], group["uy"], (b0 + b1) / 2, t1, s0, b1 - b0, [wall.id, other.id],
+                       flush=abs((c0 + c1) / 2 - off_other) > SAME_LINE_M)
+            if not _blocked(gap, walls):
+                gaps.append(gap)
     return gaps
 
 
@@ -376,6 +400,7 @@ def _host_wall(hinge: Point, tips: list[Point], walls: list[Wall]) -> tuple[Wall
 
     When both arc ends would do, the one whose far side also touches a wall
     wins (a door between a wall end and a corner), then the closer wall.
+    A host that would put the door inside another wall is skipped.
     """
     best = None
     for tip in tips:
@@ -402,6 +427,9 @@ def _host_wall(hinge: Point, tips: list[Point], walls: list[Wall]) -> tuple[Wall
                 continue  # wall runs alongside the door: not its host
             if away > HOST_REACH_M:
                 continue
+            placed = (_onto(hinge, w), _onto(tip, w))
+            if any(v is not w and _runs_through(*placed, v) for v in walls):
+                continue  # the door would lie inside another wall
             ends_touching = sum(
                 any(_point_segment_distance(p, v.start, v.end) <= v.thickness_m / 2 + REACH_M for v in walls)
                 for p in (hinge, tip)
